@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игра: Make negative sentences</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Стили для аккуратной прокрутки */
+        .custom-scrollbar::-webkit-scrollbar {
+            height: 12px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.5);
+            border-radius: 10px;
+            border: 2px solid transparent;
+            background-clip: padding-box;
+        }
+
+        /* Эффекты цветов */
+        @keyframes flowerFloat {
+            0% { transform: translate(0, 0) rotate(0deg) scale(0.5); opacity: 0; }
+            10% { opacity: 1; }
+            80% { opacity: 1; }
+            100% { transform: translate(var(--tx), var(--ty)) rotate(var(--rot)) scale(1.2); opacity: 0; }
+        }
+
+        .magic-particle {
+            position: absolute;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        /* Анимация появления финального окна */
+        @keyframes modalPop {
+            0% { transform: scale(0) rotate(-5deg); opacity: 0; }
+            60% { transform: scale(1.05) rotate(2deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .modal-animate {
+            animation: modalPop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        @keyframes flowerExplosion {
+            0% { transform: translate(0, 0) scale(0.5) rotate(0deg); opacity: 1; }
+            100% { transform: translate(var(--tx), var(--ty)) scale(0) rotate(var(--rot)); opacity: 0; }
+        }
+
+        /* Текст на яйцах с плотной белой обводкой для читаемости */
+        .egg-text {
+            color: #3e2723;
+            text-shadow: 
+                2px 2px 0px #fff, -2px -2px 0px #fff, 
+                2px -2px 0px #fff, -2px 2px 0px #fff,
+                0px 2px 0px #fff, 0px -2px 0px #fff,
+                2px 0px 0px #fff, -2px 0px 0px #fff,
+                1px 3px 5px rgba(0,0,0,0.4);
+            font-weight: 900;
+            line-height: 1.1;
+        }
+
+        /* Анимация при появлении/перемещении яйца */
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            80% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .egg-animate {
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* Анимация ошибки (усиленная тряска и красное свечение) */
+        @keyframes shakeError {
+            0%, 100% { transform: translateX(0) scale(1); }
+            20% { transform: translateX(-12px) rotate(-5deg) scale(1.05); }
+            40% { transform: translateX(12px) rotate(5deg) scale(1.05); }
+            60% { transform: translateX(-8px) rotate(-3deg) scale(1.05); }
+            80% { transform: translateX(8px) rotate(3deg) scale(1.05); }
+        }
+        .error-shake {
+            animation: shakeError 0.5s ease-in-out !important;
+            filter: drop-shadow(0 0 25px rgba(255, 0, 0, 1)) !important;
+        }
+
+        /* Анимация красного крестика при ошибке */
+        @keyframes popCross {
+            0% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+            20% { transform: translate(-50%, -50%) scale(1.4); opacity: 1; }
+            80% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+        }
+        .cross-animate {
+            animation: popCross 0.8s ease-out forwards;
+        }
+
+        /* Слот для яйца (внутри корзины) */
+        .egg-slot {
+            border: 3px dashed rgba(255, 255, 255, 0.8);
+            border-radius: 50% / 60% 60% 40% 40%;
+            background: rgba(0, 0, 0, 0.15);
+            box-shadow: inset 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        .text-shadow-white {
+            text-shadow: 2px 2px 5px rgba(0, 0, 0, 0.8);
+        }
+        
+        .egg-hover-effect:hover {
+            transform: scale(1.05) translateY(-5px);
+            filter: drop-shadow(0 10px 15px rgba(0,0,0,0.3));
+        }
+    </style>
+</head>
+<body class="bg-green-100 m-0 p-0 overflow-hidden font-sans h-screen flex flex-col">
+
+    <!-- ФОН -->
+    <div class="absolute inset-0 w-full h-full bg-cover bg-center bg-no-repeat pointer-events-none z-[-1]"
+         style="background-image: url('https://i.postimg.cc/mrx94V9H/clean_image_(8).png')">
+        <div class="absolute top-0 left-0 w-full h-48 bg-gradient-to-b from-black/60 to-transparent"></div>
+    </div>
+
+    <!-- Подсчет очков -->
+    <div class="absolute top-4 left-4 md:top-6 md:left-8 z-50">
+        <div class="w-16 h-16 md:w-20 md:h-20 rounded-full border-4 border-[#8bc34a] bg-white/90 backdrop-blur-sm flex items-center justify-center shadow-[0_4px_15px_rgba(0,0,0,0.2)] transition-all duration-300">
+            <span id="score-text" class="text-xl md:text-2xl font-black text-[#558b2f] leading-none">0/12</span>
+        </div>
+    </div>
+
+    <!-- Заголовок -->
+    <div class="relative z-20 text-center pt-8 px-4 flex-shrink-0">
+        <h1 class="text-4xl md:text-6xl font-black text-white drop-shadow-2xl mb-2 tracking-tight text-shadow-white">
+            Make negative sentences
+        </h1>
+        <p class="text-white text-lg md:text-2xl font-bold drop-shadow-xl tracking-wide text-shadow-white">
+            Put the eggs in the basket in the right order
+        </p>
+    </div>
+
+    <!-- Основная игровая зона -->
+    <div class="relative z-10 flex-1 flex flex-col w-full max-w-7xl mx-auto mt-4 px-2 pb-4 overflow-hidden">
+        
+        <!-- Верхняя часть: Корзина и слоты -->
+        <div class="flex-1 w-full flex flex-col items-center justify-center relative pb-2 md:pb-4 min-h-[300px]">
+            <div class="relative w-[95%] max-w-[900px] flex justify-center items-center mx-auto mt-auto">
+                <img src="https://i.postimg.cc/XJgGWbKy/Gemini_Generated_Image_mee6ppmee6ppmee6.png" 
+                     alt="Basket" 
+                     class="relative z-20 w-full object-contain pointer-events-none drop-shadow-2xl" />
+                
+                <!-- Слоты ПРЯМО ВНУТРИ корзины (подняты выше через top-[5%]) -->
+                <div id="basket-slots" class="absolute z-30 flex flex-nowrap justify-center items-center -space-x-4 md:-space-x-6 lg:-space-x-8 w-[90%] h-[65%] top-[5%] left-[5%]"></div>
+            </div>
+        </div>
+
+        <!-- Нижняя часть: Зона с доступными яйцами -->
+        <div class="relative z-40 w-full bg-white/30 backdrop-blur-md rounded-3xl border-4 border-white/60 shadow-[0_8px_32px_rgba(0,0,0,0.1)] p-4 md:p-6 mt-auto flex-shrink-0 flex flex-col items-center min-h-[180px]">
+            <div id="pool-container" class="flex flex-wrap justify-center items-center gap-1 md:gap-2 w-full"></div>
+        </div>
+
+    </div>
+
+    <!-- Контейнер для эффектов -->
+    <div id="effects-container" class="fixed inset-0 pointer-events-none z-[100]"></div>
+
+    <!-- Модальное окно завершения -->
+    <div id="end-game-modal" class="hidden absolute inset-0 z-[110] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
+        <div class="relative bg-gradient-to-b from-[#f1f8e9] to-[#c5e1a5] p-10 md:p-14 max-w-lg w-full rounded-3xl shadow-[0_0_40px_rgba(139,195,74,0.6)] text-center modal-animate border-8 border-[#8bc34a] overflow-hidden">
+            <div class="absolute inset-0 opacity-10 pointer-events-none" style="background-image: url('https://www.transparenttextures.com/patterns/cubes.png');"></div>
+            <div class="relative z-10 flex flex-col items-center">
+                <div class="text-7xl md:text-8xl mb-4 drop-shadow-xl filter saturate-150">🌟</div>
+                <h2 class="text-5xl md:text-6xl font-black text-[#33691e] mb-8 drop-shadow-sm tracking-tight">Well Done!</h2>
+                <button onclick="startGame()" class="bg-[#8bc34a] hover:bg-[#7cb342] text-white font-black py-4 px-12 rounded-full text-2xl shadow-xl transition-all transform hover:scale-110 active:scale-95 border-4 border-white/50 hover:border-white/80">
+                    Play Again
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SENTENCES = [
+            "I don't like apples.",
+            "She doesn't eat sweets.",
+            "He doesn't like spiders.",
+            "I don't drink coffee.",
+            "They don't eat soup.",
+            "It doesn't like milk.",
+            "She doesn't play tennis.",
+            "I don't like frogs.",
+            "He doesn't eat fish.",
+            "He doesn't play computer games.",
+            "He doesn't play chess.",
+            "She doesn't sing songs."
+        ];
+
+        const EGG_IMAGES = [
+            "https://i.postimg.cc/d3t7txnL/Gemini_Generated_Image_ofgdfaofgdfaofgd.png",
+            "https://i.postimg.cc/KjvKvHQ1/Gemini_Generated_Image_qzmy5aqzmy5aqzmy.png",
+            "https://i.postimg.cc/MHKcKFtX/Gemini_Generated_Image_ulfnuulfnuulfnuu.png"
+        ];
+
+        let poolEggs = [];
+        let basketEggs = [];
+        let isWon = false;
+        let currentSentenceIndex = 0;
+        let score = 0;
+        let shuffledSentences = [];
+        let targetWordsCount = 0;
+
+        const poolContainer = document.getElementById('pool-container');
+        const basketSlotsContainer = document.getElementById('basket-slots');
+        const effectsContainer = document.getElementById('effects-container');
+        const endGameModal = document.getElementById('end-game-modal');
+        const scoreText = document.getElementById('score-text');
+
+        function startGame() {
+            shuffledSentences = [...SENTENCES].sort(() => Math.random() - 0.5);
+            currentSentenceIndex = 0;
+            score = 0;
+            updateScoreDisplay();
+            endGameModal.classList.add('hidden');
+            initGame();
+        }
+
+        function updateScoreDisplay() {
+            scoreText.innerText = `${score}/${SENTENCES.length}`;
+        }
+
+        function initGame() {
+            isWon = false;
+            effectsContainer.innerHTML = '';
+            basketEggs = [];
+            const targetSentence = shuffledSentences[currentSentenceIndex];
+            const words = targetSentence.split(' ');
+            targetWordsCount = words.length;
+
+            const initialEggs = words.map((word, idx) => {
+                const imgIndex = Math.floor(Math.random() * EGG_IMAGES.length);
+                return { id: idx + 1, word: word, imgUrl: EGG_IMAGES[imgIndex] };
+            });
+
+            poolEggs = [...initialEggs].sort(() => Math.random() - 0.5);
+            renderGame();
+        }
+
+        function renderGame() {
+            basketSlotsContainer.innerHTML = '';
+            const vwWidth = Math.min(28, 90 / targetWordsCount);
+            const eggWidthStyle = `clamp(70px, ${vwWidth}vw, 200px)`;
+            
+            for (let i = 0; i < targetWordsCount; i++) {
+                const slotDiv = document.createElement('div');
+                slotDiv.style.width = eggWidthStyle;
+                slotDiv.style.height = `clamp(90px, ${vwWidth * 1.3}vw, 260px)`;
+                const eggData = basketEggs[i];
+
+                if (eggData) {
+                    slotDiv.className = 'relative flex justify-center items-center cursor-pointer egg-hover-effect egg-animate transition-transform duration-300';
+                    slotDiv.innerHTML = createEggHTML(eggData, vwWidth); 
+                    slotDiv.onclick = () => {
+                        if (isWon) return;
+                        basketEggs.splice(i, 1);
+                        poolEggs.push(eggData);
+                        renderGame();
+                    };
+                } else {
+                    slotDiv.className = 'relative flex justify-center items-center flex-shrink-0 transition-all duration-300';
+                    slotDiv.innerHTML = `<div class="egg-slot w-[60%] h-[60%] opacity-70"></div>`;
+                }
+                basketSlotsContainer.appendChild(slotDiv);
+            }
+
+            poolContainer.innerHTML = '';
+            poolEggs.forEach((eggData) => {
+                const eggDiv = document.createElement('div');
+                const poolVwWidth = Math.min(26, 95 / targetWordsCount);
+                eggDiv.style.width = `clamp(80px, ${poolVwWidth}vw, 200px)`;
+                eggDiv.className = 'relative flex justify-center items-center cursor-pointer egg-hover-effect egg-animate transition-transform duration-300';
+                eggDiv.innerHTML = createEggHTML(eggData, poolVwWidth); 
+                
+                eggDiv.onclick = () => {
+                    if (isWon) return;
+                    if (basketEggs.length < targetWordsCount) {
+                        const targetWords = shuffledSentences[currentSentenceIndex].split(' ');
+                        const expectedWord = targetWords[basketEggs.length];
+
+                        if (eggData.word === expectedWord) {
+                            playClickSound();
+                            poolEggs = poolEggs.filter(e => e.id !== eggData.id);
+                            basketEggs.push(eggData);
+                            renderGame();
+                            checkWinCondition();
+                        } else {
+                            playErrorSound();
+                            eggDiv.classList.add('error-shake');
+                            
+                            const cross = document.createElement('div');
+                            cross.innerHTML = '❌';
+                            cross.className = 'absolute top-1/2 left-1/2 text-7xl md:text-9xl drop-shadow-2xl z-[100] pointer-events-none cross-animate';
+                            eggDiv.appendChild(cross);
+                            
+                            setTimeout(() => {
+                                eggDiv.classList.remove('error-shake');
+                                if (eggDiv.contains(cross)) eggDiv.removeChild(cross);
+                            }, 800);
+                        }
+                    }
+                };
+                poolContainer.appendChild(eggDiv);
+            });
+        }
+
+        function createEggHTML(eggData, vwWidth) {
+            let fontSizeStyle = `clamp(0.9rem, ${vwWidth * 0.3}vw, 2rem)`;
+            if (eggData.word.length > 7) fontSizeStyle = `clamp(0.7rem, ${vwWidth * 0.22}vw, 1.6rem)`;
+            return `
+                <img src="${eggData.imgUrl}" alt="Egg" class="w-full h-auto block pointer-events-none drop-shadow-xl transition-all duration-300" draggable="false" />
+                <div class="absolute inset-0 flex justify-center items-center pointer-events-none p-2 md:p-4 text-center">
+                    <span class="egg-text break-words" style="font-size: ${fontSizeStyle};">${eggData.word}</span>
+                </div>
+            `;
+        }
+
+        function spawnMagicEffect() {
+            const colors = ['#FF5252', '#FF4081', '#E040FB', '#7C4DFF', '#448AFF', '#18FFFF', '#69F0AE', '#FFEB3B', '#FF9800'];
+            const flowerSVG = `<svg viewBox="0 0 100 100" width="100%" height="100%"><g fill="currentColor"><circle cx="50" cy="20" r="20" /><circle cx="78" cy="40" r="20" /><circle cx="67" cy="73" r="20" /><circle cx="33" cy="73" r="20" /><circle cx="22" cy="40" r="20" /></g><circle cx="50" cy="50" r="16" fill="#FFF9C4" /></svg>`;
+            for (let i = 0; i < 40; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'magic-particle';
+                particle.innerHTML = flowerSVG;
+                const isLeft = i % 2 === 0;
+                particle.style.top = (Math.random() * 60 + 40) + 'vh';
+                const horizontalDrift = (Math.random() * 20 - 10) + 'vw';
+                if (isLeft) { 
+                    particle.style.left = (Math.random() * 15 + 2) + 'vw'; 
+                    particle.style.setProperty('--tx', horizontalDrift); 
+                } else { 
+                    particle.style.right = (Math.random() * 15 + 2) + 'vw'; 
+                    particle.style.setProperty('--tx', horizontalDrift); 
+                }
+                particle.style.setProperty('--ty', -(Math.random() * 80 + 80) + 'vh');
+                const size = Math.random() * 30 + 20; 
+                particle.style.width = size + 'px'; particle.style.height = size + 'px';
+                particle.style.color = colors[Math.floor(Math.random() * colors.length)];
+                particle.style.filter = 'drop-shadow(0px 4px 8px rgba(0,0,0,0.3))';
+                const rotation = Math.random() > 0.5 ? 360 : -360;
+                particle.style.setProperty('--rot', rotation + 'deg');
+                particle.style.animation = `flowerFloat ${Math.random() * 3 + 4}s ease-out forwards`;
+                particle.style.animationDelay = (Math.random() * 0.5) + 's';
+                effectsContainer.appendChild(particle);
+                setTimeout(() => particle.remove(), 7000);
+            }
+        }
+
+        function spawnMegaWinEffect() {
+            const colors = ['#FF5252', '#FF4081', '#E040FB', '#7C4DFF', '#448AFF', '#18FFFF', '#69F0AE', '#FFEB3B', '#FF9800'];
+            const flowerSVG = `<svg viewBox="0 0 100 100" width="100%" height="100%"><g fill="currentColor"><circle cx="50" cy="20" r="20" /><circle cx="78" cy="40" r="20" /><circle cx="67" cy="73" r="20" /><circle cx="33" cy="73" r="20" /><circle cx="22" cy="40" r="20" /></g><circle cx="50" cy="50" r="16" fill="#FFF9C4" /></svg>`;
+            for (let i = 0; i < 80; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'magic-particle';
+                particle.innerHTML = flowerSVG;
+                particle.style.left = '50%'; particle.style.top = '50%';
+                const size = Math.random() * 40 + 20;
+                particle.style.width = size + 'px'; particle.style.height = size + 'px';
+                particle.style.color = colors[Math.floor(Math.random() * colors.length)];
+                particle.style.filter = 'drop-shadow(0px 4px 8px rgba(0,0,0,0.3))';
+                const angle = Math.random() * 360;
+                const distance = Math.random() * 800 + 200;
+                const x = Math.cos(angle * Math.PI / 180) * distance;
+                const y = Math.sin(angle * Math.PI / 180) * distance;
+                particle.style.setProperty('--tx', `${x}px`);
+                particle.style.setProperty('--ty', `${y}px`);
+                const rotation = Math.random() > 0.5 ? 720 : -720;
+                particle.style.setProperty('--rot', rotation + 'deg');
+                particle.style.animation = `flowerExplosion ${Math.random() * 2 + 1}s ease-out forwards`;
+                effectsContainer.appendChild(particle);
+                setTimeout(() => particle.remove(), 3000);
+            }
+        }
+
+        function playSuccessSound() {
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioContext();
+                const playNote = (freq, startTime, duration) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine'; osc.frequency.value = freq;
+                    gain.gain.setValueAtTime(0, startTime);
+                    gain.gain.linearRampToValueAtTime(0.2, startTime + 0.05);
+                    gain.gain.exponentialRampToValueAtTime(0.01, startTime + duration);
+                    osc.connect(gain); gain.connect(ctx.destination);
+                    osc.start(startTime); osc.stop(startTime + duration);
+                };
+                const now = ctx.currentTime;
+                playNote(523.25, now, 0.4); playNote(659.25, now + 0.15, 0.4);
+                playNote(783.99, now + 0.3, 0.6); playNote(1046.50, now + 0.45, 1.0);
+            } catch (e) {}
+        }
+
+        function playClickSound() {
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioContext();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine'; osc.frequency.setValueAtTime(800, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1200, ctx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0, ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.1, ctx.currentTime + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.1);
+                osc.connect(gain); gain.connect(ctx.destination);
+                osc.start(ctx.currentTime); osc.stop(ctx.currentTime + 0.1);
+            } catch (e) {}
+        }
+
+        function playErrorSound() {
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioContext();
+                const playTone = (freq, type, startTime, duration) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = type; osc.frequency.setValueAtTime(freq, startTime);
+                    gain.gain.setValueAtTime(0, startTime);
+                    gain.gain.linearRampToValueAtTime(0.15, startTime + 0.02);
+                    gain.gain.linearRampToValueAtTime(0, startTime + duration);
+                    osc.connect(gain); gain.connect(ctx.destination);
+                    osc.start(startTime); osc.stop(startTime + duration);
+                };
+                const now = ctx.currentTime;
+                playTone(150, 'sawtooth', now, 0.15); playTone(110, 'sawtooth', now + 0.18, 0.25);
+            } catch (e) {}
+        }
+
+        function checkWinCondition() {
+            if (basketEggs.length === targetWordsCount) {
+                const target = shuffledSentences[currentSentenceIndex];
+                const currentSentence = basketEggs.map(e => e.word).join(' ');
+                if (currentSentence === target) {
+                    isWon = true;
+                    score++;
+                    updateScoreDisplay();
+                    spawnMagicEffect();
+                    playSuccessSound();
+                    setTimeout(() => {
+                        if (currentSentenceIndex < shuffledSentences.length - 1) {
+                            currentSentenceIndex++;
+                            initGame();
+                        } else {
+                            endGameModal.classList.remove('hidden');
+                            spawnMegaWinEffect();
+                            playSuccessSound();
+                        }
+                    }, 5000);
+                }
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', startGame);
+    </script>
+</body>
+</html>
